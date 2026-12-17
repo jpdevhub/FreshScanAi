@@ -266,24 +266,27 @@ export default function MarketMapPage() {
             {t(errorKey)}
           </p>
         )}
-
         {loading ? (
           /* SKELETON LOADER STATE */
-          <GlassCard className="p-5" variant="tonal">
-            <div className="flex items-start justify-between mb-3">
-              <div className="space-y-2">
-                <Skeleton className="h-6 w-32" />
-                <Skeleton className="h-2 w-16" />
-              </div>
-              <div className="text-right space-y-2 flex flex-col items-end">
-                <Skeleton className="h-8 w-12" />
-                <Skeleton className="h-2 w-20" />
-              </div>
-            </div>
-            <div className="h-1.5 w-full bg-surface-highest">
-              <Skeleton className="h-full w-full" />
-            </div>
-          </GlassCard>
+          <div className="space-y-3" aria-busy="true" aria-label="Loading market data">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <GlassCard key={index} className="p-4" variant="tonal">
+                <div className="flex items-start justify-between mb-2">
+                  <div className="space-y-2">
+                    <Skeleton className="h-5 w-36" />
+                    <Skeleton className="h-2.5 w-20" />
+                  </div>
+                  <div className="text-right space-y-2 flex flex-col items-end">
+                    <Skeleton className="h-6 w-12" />
+                    <Skeleton className="h-2 w-16" />
+                  </div>
+                </div>
+                <div className="h-1.5 w-full bg-surface-highest">
+                  <Skeleton className="h-full w-full" />
+                </div>
+              </GlassCard>
+            ))}
+          </div>
         ) : selected ? (
           /* SELECTED NODE STATE */
           <GlassCard className="p-5 animate-in" variant="tonal">
