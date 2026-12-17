@@ -37,6 +37,14 @@ for the complete lightweight review baseline.
 
 ---
 
+### Windows Setup (Git Bash & WSL)
+
+`scripts/dev-setup.sh` now auto-detects your operating system so the same setup script works on Windows (Git Bash / WSL), macOS, and Linux:
+
+1. **Git Bash (recommended on Windows):**
+   ```bash
+   sh scripts/dev-setup.sh
+   
 ## Understanding the Codebase
 
 Read [DOCUMENTATION.md](DOCUMENTATION.md) before touching any of the following areas. A PR that contradicts the documented architecture will be rejected regardless of code quality.
