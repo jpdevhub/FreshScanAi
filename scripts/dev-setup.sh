@@ -8,6 +8,28 @@ set -e
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BACKEND="$REPO_ROOT/backend"
 
+# ── OS Detection for cross-platform Python & pip paths ────────────────────────
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" || "$OSTYPE" == "cygwin" ]]; then
+  PYTHON_CMD="python"
+  VENV_PYTHON="$REPO_ROOT/.venv/Scripts/python"
+  VENV_PIP="$REPO_ROOT/.venv/Scripts/pip"
+elif grep -qi microsoft /proc/version 2>/dev/null; then
+  # WSL environment: check if Windows venv exists, otherwise use Linux paths
+  if [ -f "$REPO_ROOT/.venv/Scripts/pip.exe" ] || [ -f "$REPO_ROOT/.venv/Scripts/pip" ]; then
+    PYTHON_CMD="python"
+    VENV_PYTHON="$REPO_ROOT/.venv/Scripts/python"
+    VENV_PIP="$REPO_ROOT/.venv/Scripts/pip"
+  else
+    PYTHON_CMD="python3"
+    VENV_PYTHON="$REPO_ROOT/.venv/bin/python3"
+    VENV_PIP="$REPO_ROOT/.venv/bin/pip"
+  fi
+else
+  PYTHON_CMD="python3"
+  VENV_PYTHON="$REPO_ROOT/.venv/bin/python3"
+  VENV_PIP="$REPO_ROOT/.venv/bin/pip"
+fi
+
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
@@ -42,15 +64,15 @@ fi
 # ── Step 3: Python venv ───────────────────────────────────────────────────────
 log "Creating Python virtual environment..."
 if [ ! -d "$REPO_ROOT/.venv" ]; then
-  python3 -m venv "$REPO_ROOT/.venv"
+  "$PYTHON_CMD" -m venv "$REPO_ROOT/.venv"
   ok ".venv created"
 else
   ok ".venv already exists"
 fi
 
 log "Installing Python dependencies..."
-"$REPO_ROOT/.venv/bin/pip" install --quiet --upgrade pip
-"$REPO_ROOT/.venv/bin/pip" install --quiet -r "$BACKEND/requirements.txt"
+"$VENV_PYTHON" -m pip install --quiet --upgrade pip
+"$VENV_PIP" install --quiet -r "$BACKEND/requirements.txt"
 ok "Python packages installed"
 
 # ── Step 4: Check for Supabase CLI + Docker ────────────────────────────────────
