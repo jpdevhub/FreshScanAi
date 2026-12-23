@@ -18,11 +18,23 @@ from markets import sample_markets
 
 from config import settings
 
-from fastapi import Body, FastAPI, File, UploadFile, Form, HTTPException, Depends, Query, Request
+from fastapi import (
+    Body,
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from supabase import create_client, Client
+from scan_cache import compute_phash, get_cached_result, store_result
 from PIL import Image
 
 # Inference/fusion require PyTorch — import lazily so server starts without it
@@ -505,6 +517,7 @@ async def process_scan(
 @limiter.limit("20/minute")
 async def scan_auto(
     request: Request,
+    response: Response,
     image: UploadFile = File(...),
     current_user=Depends(get_current_user),
 ):
@@ -559,39 +572,50 @@ async def scan_auto(
     from router import classify_image_type, ImageType
 
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    phash = compute_phash(img)
+    cached = get_cached_result(supabase_service, phash)
+
+    if cached:
+        fusion = cached["fusion"]
+        image_type_value = cached["image_type"]
+        response.headers["X-Cache"] = "HIT"
+    else:
 
 
 
-    image_type = classify_image_type(img)
+        image_type = classify_image_type(img)
 
-    if image_type == ImageType.NOT_A_FISH:
-        raise HTTPException(
-            status_code=422,
-            detail="Uploaded image does not appear to contain a fish.",
-        )
+        if image_type == ImageType.NOT_A_FISH:
+            raise HTTPException(
+                status_code=422,
+                detail="Uploaded image does not appear to contain a fish.",
+            )
 
-    # Route image to the correct model stream based on detected image type.
-    # The router identified which part of the fish this is, so we use the
-    # appropriate model and provide neutral logits for the other streams.
-    _neutral_logits = predict_stream_b(img)  # reuse stream_b neutral baseline
-    if image_type == ImageType.BODY:
-        body_logits = predict_stream_a(img)
-        eye_logits = _neutral_logits
-        gill_logits = _neutral_logits
-    elif image_type == ImageType.EYE:
-        body_logits = predict_stream_a(img)  # stream_a still contributes
-        eye_logits = predict_stream_b(img)
-        gill_logits = _neutral_logits
-    elif image_type == ImageType.GILL:
-        body_logits = predict_stream_a(img)
-        eye_logits = _neutral_logits
-        gill_logits = predict_stream_b(img)
-    else:  # UNKNOWN — feed all streams with the same image
-        body_logits = predict_stream_a(img)
-        eye_logits = predict_stream_b(img)
-        gill_logits = predict_stream_b(img)
+        # Route image to the correct model stream based on detected image type.
+        # The router identified which part of the fish this is, so we use the
+        # appropriate model and provide neutral logits for the other streams.
+        _neutral_logits = predict_stream_b(img)  # reuse stream_b neutral baseline
+        if image_type == ImageType.BODY:
+            body_logits = predict_stream_a(img)
+            eye_logits = _neutral_logits
+            gill_logits = _neutral_logits
+        elif image_type == ImageType.EYE:
+            body_logits = predict_stream_a(img)  # stream_a still contributes
+            eye_logits = predict_stream_b(img)
+            gill_logits = _neutral_logits
+        elif image_type == ImageType.GILL:
+            body_logits = predict_stream_a(img)
+            eye_logits = _neutral_logits
+            gill_logits = predict_stream_b(img)
+        else:  # UNKNOWN — feed all streams with the same image
+            body_logits = predict_stream_a(img)
+            eye_logits = predict_stream_b(img)
+            gill_logits = predict_stream_b(img)
 
-    fusion = process_and_fuse(body_logits, eye_logits, gill_logits, temperature=1.5)
+        fusion = process_and_fuse(body_logits, eye_logits, gill_logits, temperature=1.5)
+        image_type_value = image_type.value
+        store_result(supabase_service, phash, {"fusion": fusion, "image_type": image_type_value})
+        response.headers["X-Cache"] = "MISS"
     photo_url = await _upload_image(image_bytes, str(current_user.id), scan_id)
     payload = _build_scan_payload(fusion, scan_id, display_id, photo_url)
 
@@ -602,7 +626,7 @@ async def scan_auto(
                 "user_id": str(current_user.id),
                 "final_grade": _to_db_grade(payload["grade"]),
                 "confidence_score": fusion["confidence_score"],
-                "image_type": image_type.value,
+                "image_type": image_type_value,
                 "freshness_index": payload["freshness_index"],
                 "scan_display_id": display_id,
                 "species_detected": "Rohu Carp",
