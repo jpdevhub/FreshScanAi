@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # ---------------------------------------------------------------------------
 # INTERCEPT MOCKS (Must run BEFORE importing any app modules)
 # ---------------------------------------------------------------------------
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 # Inject dummy modules into sys.modules to stop Python from loading heavy/broken packages
@@ -27,6 +28,7 @@ mock_inference.predict_stream_b = MagicMock()
 sys.modules['inference'] = mock_inference
 
 import numpy as np
+import pytest
 
 
 # ---------------------------------------------------------------------------
@@ -119,3 +121,116 @@ def test_dev_bypass_constants_are_readable():
     assert isinstance(auth.DEV_BYPASS_TOKEN, str)
 
 
+# ---------------------------------------------------------------------------
+# GET /api/v1/scans/history: page contents vs. full-history statistics
+# ---------------------------------------------------------------------------
+
+
+class FakeScansQuery:
+    """Runs the query calls the endpoint makes on a list of rows, with a row cap."""
+
+    def __init__(self, rows, max_rows):
+        self.rows = rows
+        self.max_rows = max_rows
+
+    def select(self, _columns, count=None):
+        self.with_count = count == "exact"
+        return self
+
+    def eq(self, column, value):
+        self.rows = [row for row in self.rows if row[column] == value]
+        return self
+
+    def order(self, column, desc=False):
+        self.rows = sorted(self.rows, key=lambda row: row[column], reverse=desc)
+        return self
+
+    def range(self, start, end):
+        self.bounds = (start, min(end + 1, start + self.max_rows))
+        return self
+
+    def execute(self):
+        start, stop = self.bounds
+        return SimpleNamespace(
+            data=self.rows[start:stop],
+            count=len(self.rows) if self.with_count else None,
+        )
+
+
+def _scan_rows(user_id, scores):
+    return [
+        {
+            "id": f"{user_id}-{i:05d}",
+            "user_id": user_id,
+            "freshness_index": score,
+            "timestamp": f"2027-01-01T00:00:00.{i:06d}+00:00",
+        }
+        for i, score in enumerate(scores)
+    ]
+
+
+def _get_history(rows, limit=20, offset=0, max_rows=1000):
+    from scan_history import fetch_scan_history
+
+    db = SimpleNamespace(table=lambda _name: FakeScansQuery(rows, max_rows))
+    return fetch_scan_history(db, "me", limit, offset)
+
+
+# 25 scans, oldest first: 10 fresh (90) then 15 not fresh (40).
+# Full history: average 60, fresh rate 40%.
+HISTORY_SCORES = [90] * 10 + [40] * 15
+HISTORY_STATS = {"total_scans": 25, "avg_freshness_index": 60, "fresh_rate_percent": 40}
+
+
+@pytest.mark.parametrize(
+    "limit, offset, page_scores",
+    [
+        (20, 0, [40] * 15 + [90] * 5),
+        (10, 0, [40] * 10),
+        (10, 10, [40] * 5 + [90] * 5),
+        (10, 20, [90] * 5),
+        (10, 50, []),
+    ],
+)
+def test_history_stats_do_not_depend_on_the_page(limit, offset, page_scores):
+    body = _get_history(_scan_rows("me", HISTORY_SCORES), limit, offset)
+
+    assert [scan["freshness_index"] for scan in body["scans"]] == page_scores
+    assert body["count"] == len(page_scores)
+    assert body["stats"] == HISTORY_STATS
+
+
+def test_history_stats_leave_out_other_users():
+    rows = _scan_rows("me", HISTORY_SCORES) + _scan_rows("other", [100] * 30)
+
+    assert _get_history(rows)["stats"] == HISTORY_STATS
+
+
+@pytest.mark.parametrize("max_rows", [1000, 400])
+def test_history_stats_read_past_the_database_row_cap(max_rows):
+    rows = _scan_rows("me", [80] * 1500 + [40] * 1000)
+
+    body = _get_history(rows, limit=20, offset=20, max_rows=max_rows)
+
+    assert body["count"] == 20
+    assert body["stats"] == {
+        "total_scans": 2500, "avg_freshness_index": 64, "fresh_rate_percent": 60
+    }
+
+
+def test_history_counts_a_missing_score_as_zero():
+    body = _get_history(_scan_rows("me", [80, None]))
+
+    assert body["stats"] == {
+        "total_scans": 2, "avg_freshness_index": 40, "fresh_rate_percent": 50
+    }
+
+
+def test_empty_history_returns_zeroes():
+    body = _get_history([])
+
+    assert body["scans"] == []
+    assert body["count"] == 0
+    assert body["stats"] == {
+        "total_scans": 0, "avg_freshness_index": 0, "fresh_rate_percent": 0
+    }
