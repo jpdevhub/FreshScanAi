@@ -14,7 +14,14 @@ body:
   - type: textarea
     id: description
     attributes:
-      label: Description
-      description: What problem does this feature solve and what is your proposed solution?
+      label: Problem and use case
+      description: Who needs this and what are they unable to do now?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the smallest useful solution and how a contributor could verify it.
     validations:
       required: true

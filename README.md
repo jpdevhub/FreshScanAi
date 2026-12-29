@@ -46,7 +46,7 @@ FreshScan AI analyzes three biologically-significant freshness markers — **gil
 FreshScanAi/
 ├── backend/               # FastAPI backend (inference, auth, history, vendors)
 │   ├── main.py
-│   ├── api/
+│   ├── tests/
 │   ├── migrations/
 │   └── requirements.txt
 ├── src/                   # React frontend
@@ -70,7 +70,7 @@ FreshScanAi/
 
 | Requirement | Version |
 |---|---|
-| Node.js | v18 or later |
+| Node.js | v20.19+ or v22.12+ |
 | Python | 3.12 or later |
 | Git | Any recent version |
 
@@ -89,7 +89,7 @@ The setup script detects your environment automatically:
 
 | Environment | Database |
 |---|---|
-| No Docker | Shared dev Supabase (isolated by `user_id`) |
+| No Docker | Local demo setup; configure your own Supabase project for persistence |
 | Docker + Supabase CLI | Fully local Docker Supabase |
 
 ### Environment Variables
@@ -97,7 +97,7 @@ The setup script detects your environment automatically:
 **Frontend** — copy `.env.example` to `.env.local`:
 
 ```env
-VITE_API_URL=          # leave blank for local dev; Vite proxy handles /api/*
+VITE_API_URL=          # leave blank for local dev; API client uses localhost:8000
 VITE_DEV_MODE=true     # enables DEV LOGIN button; never set true in production
 VITE_TURNSTILE_SITE_KEY=  # Cloudflare Turnstile site key
 ```
@@ -136,11 +136,11 @@ DEV_BYPASS_AUTH=true   # never set true in production
 |---|---|
 | Full UI | `localhost:5173` |
 | Google OAuth | Bypassed via DEV LOGIN button |
-| Fish scanning | Demo mode — random scores, no `.pth` files needed |
+| Fish scanning | Uses local model weights when available; otherwise demo scores |
 | Grad-CAM heatmap | Synthetic overlay (PIL only) |
-| Scan history / DB | Local Docker or shared dev Supabase |
+| Scan history / DB | Requires local Supabase or your own configured project |
 | Market map | Pre-seeded with 8 Kolkata fish markets |
-| Real ML inference | Optional — set `MODEL_DIR` in `backend/.env` |
+| Real ML inference | Uses `Models/` by default; override with `MODEL_DIR` |
 
 ---
 
@@ -186,6 +186,8 @@ In Authentication → URL Configuration, add:
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+For Social Winter of Code Season 7, see the [SWoC contributor guide](docs/SWOC_CONTRIBUTORS.md) for issue claiming, difficulty labels, and review expectations.
 
 1. Fork the repository
 2. Create a branch: `git checkout -b feat/your-feature`
