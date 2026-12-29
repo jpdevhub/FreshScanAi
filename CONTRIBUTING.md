@@ -26,8 +26,10 @@ Thank you for your interest in contributing.
 
 1. Set up your local environment fully by following [README.md](README.md). If your environment is not running correctly, do not open a PR.
 2. Search open issues and open PRs before starting work. Duplicate work will be closed.
-3. For any change that is **not** a clear bug fix or a `good first issue` task, **open an issue first** and get explicit approval from a maintainer before writing code. PRs submitted without prior discussion on non-trivial changes will be closed.
-4. Do not begin working on an issue until it is assigned to you. Comment to request assignment; do not self-assign.
+3. For any change that is **not** a clear bug fix or a `good first issue` task, open an issue first and discuss the approach with a maintainer. A published, scoped issue with acceptance criteria is ready for contributors unless marked `needs-discussion`.
+4. Comment on an issue to request assignment before starting. Maintainers assign one contributor at a time; if an assignee becomes inactive, comment to request reassignment.
+
+SWoC Season 7 contributors should also read [docs/SWOC_CONTRIBUTORS.md](docs/SWOC_CONTRIBUTORS.md).
 
 ---
 
@@ -110,7 +112,7 @@ chore(deps): upgrade fastapi to 0.115
 
 ## Pull Request Requirements
 
-Every PR must pass **all** of the following before a review will begin. The CI pipeline (`ci.yml` and `check-linked-issue.yml`) enforces the automated checks automatically on every PR opened against `main`.
+Every PR must pass **all** of the following before a review will begin. The CI pipeline (`ci.yml` and `check-linked-issue.yml`) runs the automated checks on every PR opened against `main`.
 
 ### Automated gates (must be green)
 
@@ -132,7 +134,7 @@ Do not open a PR if any of these are failing locally. Fix them first.
 - [ ] No model weight files (`.pth`, `.pt`, `.onnx`, `.bin`) are committed
 - [ ] No `__pycache__/` directories, `.pyc` files, or macOS `._*` metadata files are committed
 - [ ] New endpoints include corresponding tests in `backend/tests/` or `backend/test_*.py`
-- [ ] New utility functions in the frontend include a test file (Vitest)
+- [ ] New frontend behavior includes a reproducible verification plan; add automated tests when a test harness is available
 - [ ] UI changes include before/after screenshots in the PR description
 - [ ] Schema changes include a new migration file under `backend/migrations/`
 
@@ -184,7 +186,7 @@ python -m pytest tests/test_ci.py -v
 
 ### Frontend
 
-Vitest is configured. There are currently no component tests; if you add a utility function or a custom hook, include a co-located `.test.ts` or `.test.tsx` file.
+There is currently no frontend test runner configured. Run `npm run lint` and `npm run build`, and describe how you verified the affected behavior in the PR. A contributor issue will introduce a test harness before frontend test files become a required gate.
 
 ---
 
