@@ -139,7 +139,7 @@ DEV_BYPASS_AUTH=true   # never set true in production
 | Fish scanning | Uses local model weights when available; otherwise demo scores |
 | Grad-CAM heatmap | Synthetic overlay (PIL only) |
 | Scan history / DB | Requires local Supabase or your own configured project |
-| Market map | Pre-seeded with 8 Kolkata fish markets |
+| Market map | Fish-specific OpenStreetMap locations near the user; labelled Kolkata samples when no vendor database is configured |
 | Real ML inference | Uses `Models/` by default; override with `MODEL_DIR` |
 
 ---
@@ -188,6 +188,8 @@ In Authentication → URL Configuration, add:
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 For Social Winter of Code Season 7, see the [SWoC contributor guide](docs/SWOC_CONTRIBUTORS.md) for issue claiming, difficulty labels, and review expectations.
+
+See [automation](docs/AUTOMATION.md) for CI, deployment, map monitoring, dependency updates, and proposed contributor tasks.
 
 1. Fork the repository
 2. Create a branch: `git checkout -b feat/your-feature`

@@ -111,6 +111,7 @@ export interface HistoryResponse {
 }
 export interface MarketsResponse {
   success: boolean;
+  source?: 'vendor' | 'openstreetmap' | 'sample';
   markets: Market[];
 }
 export interface GradcamResponse {

@@ -5,9 +5,9 @@ Usage:
     cd backend
     python seed_vendors.py
 
-Replace vendors_seed.json with your own data in the same format.
-Set SUPABASE_URL and SUPABASE_SERVICE_KEY as environment variables
-or they will be read from the defaults in this file.
+Replace vendors_seed.json with your own location data in the same format.
+Set SUPABASE_URL and SUPABASE_SERVICE_KEY as environment variables or in backend/.env.
+Sample locations are seeded without trust scores or scan counts.
 """
 
 import os
@@ -23,13 +23,16 @@ try:
 except ImportError:
     pass
 
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://mjklfhjnebidbsizulgr.supabase.co")
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
 SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 
 SEED_FILE = Path(__file__).parent / "data" / "vendors_seed.json"
 
 
 def main():
+    if not SUPABASE_URL:
+        print("ERROR: SUPABASE_URL is not set.")
+        return
     if not SUPABASE_SERVICE_KEY:
         print("ERROR: SUPABASE_SERVICE_KEY is not set.")
         return
@@ -48,15 +51,16 @@ def main():
             "address": v.get("address", ""),
             "lat": v["lat"],
             "lng": v["lng"],
-            "trust_score": v.get("trust_score", 0.0),
-            "avg_freshness_score": v.get("avg_freshness_score", 0),
-            "vendor_count": v.get("vendor_count", 1),
-            "total_scans": v.get("total_scans", 0),
+            # Names and coordinates are samples; never seed fabricated trust metrics.
+            "trust_score": 0.0,
+            "avg_freshness_score": 0,
+            "vendor_count": 0,
+            "total_scans": 0,
         }
         base_row = {
             "name": v["name"],
             "address": v.get("address", ""),
-            "trust_score": v.get("trust_score", 0.0),
+            "trust_score": 0.0,
         }
 
         try:

@@ -57,12 +57,14 @@ export interface HistoryStats {
 }
 
 export interface Market {
-  id: number;
+  id: string | number;
   name: string;
-  score: number;
+  score: number | null;
   lat: number;
   lng: number;
-  vendors: number;
+  vendors: number | null;
+  source?: 'vendor' | 'openstreetmap' | 'sample';
+  address?: string;
 }
 
 export interface UserProfile {

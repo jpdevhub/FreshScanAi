@@ -1,0 +1,22 @@
+# FreshScan AI automation
+
+## Running now
+
+| Automation | Trigger | Purpose |
+| --- | --- | --- |
+| CI | Pull requests and pushes to `main` | Frontend lint/build, backend Ruff and smoke tests, including fish-market parsing |
+| Backend deployment | Backend changes merged into `main` | Push the backend subtree to Hugging Face Spaces after backend CI passes |
+| Map data monitor | Daily at 03:17 UTC and manually | Check deployed health and market response contracts; fail visibly if unverified locations receive a trust score |
+| Dependabot | Monthly | Open small npm, Python, and GitHub Actions dependency update PRs for maintainer review |
+
+Run the map monitor locally with `python scripts/check-map-api.py`. Set `FRESHSCAN_API_BASE` to check a non-production instance.
+
+The monitor validates API contracts and availability. It does not assert a minimum number of OpenStreetMap fish locations: OSM coverage varies by area. The map shows bundled Kolkata locations as **samples** if no vendor database is available. OpenStreetMap locations and samples have no FreshScan trust score.
+
+## Good next automation tasks for contributors
+
+1. Recalculate vendor trust metrics after a verified scan is saved, with idempotent updates and tests. Do not count client-submitted or demo scores as verified evidence.
+2. Add a small, versioned model evaluation fixture and run regression checks when model code or weights change. Report accuracy and confidence drift rather than blocking on one sample.
+3. Add map data provenance and deduplication so OSM locations can be reconciled with verified vendor records without merging unrelated businesses.
+
+These need separate issue designs and maintainer review before implementation.
