@@ -14,6 +14,7 @@ from fastapi_cache import FastAPICache
 from fastapi_cache.backends.inmemory import InMemoryBackend
 from fastapi_cache.decorator import cache
 from chat_router import router as chat_router
+from markets import sample_markets
 
 from config import settings
 
@@ -752,27 +753,43 @@ async def get_vendor_leaderboard():
 # ── MAP ───────────────────────────────────────────────────────────────────────
 
 
+def _vendor_map_score(vendor: dict) -> Optional[int]:
+    if (vendor.get("total_scans") or 0) <= 0:
+        return None
+    for field in ("avg_freshness_score", "trust_score"):
+        if vendor.get(field) is not None:
+            return int(vendor[field])
+    return None
+
+
 @cache(expire=300, namespace="markets")
 async def _get_markets_cached() -> dict:
     resp = (
         _db()
         .table("vendors")
-        .select("id, name, avg_freshness_score, trust_score, lat, lng, vendor_count")
+        .select("id, name, avg_freshness_score, trust_score, total_scans, lat, lng, vendor_count")
         .execute()
     )
     markets = [
         {
-            "id": i + 1,
+            "id": str(v["id"]),
             "name": v["name"],
-            "score": int(v.get("avg_freshness_score") or v.get("trust_score") or 0),
-            "lat": float(v.get("lat") or 0),
-            "lng": float(v.get("lng") or 0),
-            "vendors": int(v.get("vendor_count") or 1),
+            "score": _vendor_map_score(v),
+            "lat": float(v["lat"]),
+            "lng": float(v["lng"]),
+            "vendors": (
+                int(v["vendor_count"])
+                if (v.get("total_scans") or 0) > 0 and v.get("vendor_count") is not None
+                else None
+            ),
+            "source": "vendor",
         }
-        for i, v in enumerate(resp.data or [])
-        if v.get("lat") and v.get("lng")
+        for v in (resp.data or [])
+        if v.get("lat") is not None and v.get("lng") is not None
     ]
-    return {"success": True, "markets": markets}
+    if markets:
+        return {"success": True, "source": "vendor", "markets": markets}
+    return {"success": True, "source": "sample", "markets": sample_markets()}
 
 
 @app.get("/api/v1/maps/markets")
@@ -783,8 +800,9 @@ async def get_markets(request: Request):
     except Exception:
         return {
             "success": True,
-            "markets": [],
-            "warning": "Run SQL migration and seed vendors for map data.",
+            "source": "sample",
+            "markets": sample_markets(),
+            "warning": "Vendor database unavailable; showing sample Kolkata locations.",
         }
 
 
