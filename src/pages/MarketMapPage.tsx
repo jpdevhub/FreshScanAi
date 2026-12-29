@@ -13,12 +13,18 @@ import { useTranslation } from 'react-i18next';
 import { api } from "../lib/api";
 import type { Market } from "../lib/types";
 
-// Stadia Maps tile layers — API key loaded from VITE_STADIA_API_KEY in .env.local
+// Stadia Maps tile layers — API key loaded from VITE_STADIA_API_KEY env var.
+// Falls back to free OSM tiles if the key is not configured (e.g. missing Vercel env var).
 const _STADIA_KEY = import.meta.env.VITE_STADIA_API_KEY ?? "";
-const TILE_DARK =
-  `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${_STADIA_KEY}`;
-const TILE_LIGHT =
-  `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${_STADIA_KEY}`;
+const TILE_DARK = _STADIA_KEY
+  ? `https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png?api_key=${_STADIA_KEY}`
+  : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_LIGHT = _STADIA_KEY
+  ? `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${_STADIA_KEY}`
+  : "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_ATTRIBUTION = _STADIA_KEY
+  ? '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
 
 function getActiveTile() {
   return document.documentElement.classList.contains("light")
@@ -26,7 +32,8 @@ function getActiveTile() {
     : TILE_DARK;
 }
 
-function getScoreColor(score: number) {
+function getScoreColor(score: number | null) {
+  if (score === null) return "text-on-surface-variant";
   return score >= 85
     ? "text-secondary"
     : score >= 70
@@ -34,12 +41,13 @@ function getScoreColor(score: number) {
       : "text-error";
 }
 
-function getScoreBg(score: number) {
+function getScoreBg(score: number | null) {
+  if (score === null) return "bg-outline-variant";
   return score >= 85 ? "bg-secondary" : score >= 70 ? "bg-neon" : "bg-error";
 }
 
 interface CustomDivIcon extends L.DivIcon {
-  options: L.DivIconOptions & { score?: number };
+  options: L.DivIconOptions & { score?: number | null };
 }
 
 interface CustomMarkerCluster {
@@ -47,8 +55,8 @@ interface CustomMarkerCluster {
   getAllChildMarkers: () => L.Marker[];
 }
 
-const createCustomIcon = (score: number) => {
-  const hex = score >= 85 ? "#b5d25e" : score >= 70 ? "#c3f400" : "#ffb4ab";
+const createCustomIcon = (score: number | null) => {
+  const hex = score === null ? "#a6a6a6" : score >= 85 ? "#b5d25e" : score >= 70 ? "#c3f400" : "#ffb4ab";
   const icon = L.divIcon({
     className: "custom-leaflet-icon bg-transparent",
     html: `<div style="
@@ -82,7 +90,7 @@ const createClusterIcon = (cluster: CustomMarkerCluster) => {
   });
 
   const avgScore = scoreCount > 0 ? Math.round(sum / scoreCount) : 0;
-  const hex = avgScore >= 85 ? "#b5d25e" : avgScore >= 70 ? "#c3f400" : "#ffb4ab";
+  const hex = scoreCount === 0 ? "#a6a6a6" : avgScore >= 85 ? "#b5d25e" : avgScore >= 70 ? "#c3f400" : "#ffb4ab";
 
   let size = 36;
   if (count > 50) size = 44;
@@ -125,7 +133,7 @@ function RecenterMap({ center }: { center: [number, number] }) {
 export default function MarketMapPage() {
   const { t } = useTranslation();
 
-      const [markers, setMarkers] = useState<Market[]>([]);
+  const [markers, setMarkers] = useState<Market[]>([]);
   const [selected, setSelected] = useState<Market | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState("");
@@ -144,16 +152,39 @@ export default function MarketMapPage() {
   }, []);
 
   useEffect(() => {
+    const nearKolkata = (lat: number, lng: number) =>
+      Math.abs(lat - 22.5726) < 0.3 && Math.abs(lng - 88.3639) < 0.3;
+
+    async function loadDefaultMarkets() {
+      const res = await api.getMarkets();
+      setMarkers(res.markets || []);
+      setSelected(null);
+      setRegionName(res.source === "sample" ? "KOLKATA SAMPLE" : "VENDOR DATA");
+      const firstMarket = res.markets?.[0];
+      setMapCenter(firstMarket ? [firstMarket.lat, firstMarket.lng] : [22.5726, 88.3639]);
+    }
+
     async function fetchLiveMarkets(lat: number, lng: number) {
       setLoading(true);
+      setErrorKey("");
       try {
         const res = await api.getLiveMarkets(lat, lng);
-        setMarkers(res.markets || []);
-      } catch (err) {
-        // Handle translatable error keys from the API, with a specific fallback for this page.
-        if (err instanceof Error && err.message.startsWith('error.')) {
-          setErrorKey(err.message);
+        if ((res.markets || []).length === 0 && nearKolkata(lat, lng)) {
+          await loadDefaultMarkets();
         } else {
+          setMarkers(res.markets || []);
+          setSelected(null);
+        }
+      } catch (err) {
+        if (nearKolkata(lat, lng)) {
+          try {
+            await loadDefaultMarkets();
+          } catch {
+            setMarkers([]);
+            setErrorKey('marketMap.failedLoadMarketData');
+          }
+        } else {
+          setMarkers([]);
           setErrorKey('marketMap.failedLoadMarketData');
         }
         console.error("Live market fetch error:", err);
@@ -172,17 +203,15 @@ export default function MarketMapPage() {
           fetchLiveMarkets(latitude, longitude);
         },
         (err) => {
-          console.warn("Geolocation denied or failed, falling back to mock data.", err);
-          api.getMarkets()
-            .then(res => setMarkers(res.markets || []))
+          console.warn("Geolocation denied or failed; showing Kolkata locations.", err);
+          loadDefaultMarkets()
             .catch(() => setErrorKey('marketMap.failedLoadMarkets'))
             .finally(() => setLoading(false));
         },
         { timeout: 10000, enableHighAccuracy: false }
       );
     } else {
-      api.getMarkets()
-        .then(res => setMarkers(res.markets || []))
+      loadDefaultMarkets()
         .catch(() => setErrorKey('marketMap.failedLoadMarkets'))
         .finally(() => setLoading(false));
     }
@@ -224,7 +253,7 @@ export default function MarketMapPage() {
           <RecenterMap center={mapCenter} />
           <TileLayer
             url={tileUrl}
-            attribution='&copy; <a href="https://stadiamaps.com/" target="_blank">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
+            attribution={TILE_ATTRIBUTION}
           />
           <MarkerClusterGroup
             chunkedLoading
@@ -246,10 +275,14 @@ export default function MarketMapPage() {
                     <div
                       className="text-[0.55rem] tracking-widest"
                       style={{
-                        color: m.score >= 85 ? "#b5d25e" : m.score >= 70 ? "#c3f400" : "#ffb4ab",
+                        color: m.score === null ? "#a6a6a6" : m.score >= 85 ? "#b5d25e" : m.score >= 70 ? "#c3f400" : "#ffb4ab",
                       }}
                     >
-                      {t('marketMap.scorePrefix')}{m.score} | {t('marketMap.vendorsPrefix')}{m.vendors}
+                      {m.score === null ? t('marketMap.unrated') : `${t('marketMap.scorePrefix')}${m.score}`}
+                      {m.vendors !== null ? ` | ${t('marketMap.vendorsPrefix')}${m.vendors}` : ''}
+                    </div>
+                    <div className="text-[0.55rem] mt-1 text-on-surface-variant">
+                      {m.source === 'sample' ? t('marketMap.sampleData') : m.source === 'openstreetmap' ? t('marketMap.osmData') : ''}
                     </div>
                   </div>
                 </Popup>
@@ -293,30 +326,30 @@ export default function MarketMapPage() {
                   {selected.name}
                 </h3>
                 <span className="font-mono text-[0.5625rem] tracking-widest text-on-surface-variant">
-                  {selected.vendors} {t('marketMap.vendorsLabel')}
+                  {selected.source === 'sample' ? t('marketMap.sampleData') : selected.source === 'openstreetmap' ? t('marketMap.osmData') : selected.vendors === null ? t('marketMap.noVerifiedScans') : `${selected.vendors} ${t('marketMap.vendorsLabel')}`}
                 </span>
               </div>
               <div className="text-right">
                 <span
                   className={`font-display text-3xl font-bold ${getScoreColor(selected.score)}`}
                 >
-                  {selected.score}
+                  {selected.score === null ? t('marketMap.unrated') : selected.score}
                 </span>
-                <span className="block font-mono text-[0.5rem] tracking-widest text-on-surface-variant">{t('marketMap.avgFreshness')}</span>
+                {selected.score !== null && <span className="block font-mono text-[0.5rem] tracking-widest text-on-surface-variant">{t('marketMap.avgFreshness')}</span>}
               </div>
             </div>
-            <div className="h-1.5 bg-surface-highest">
+            {selected.score !== null && <div className="h-1.5 bg-surface-highest">
               <div
                 className={`h-full ${getScoreBg(selected.score)} transition-all duration-500`}
                 style={{ width: `${selected.score}%` }}
               />
-            </div>
+            </div>}
           </GlassCard>
         ) : (
           /* IDLE/EMPTY STATE */
           <div className="text-center py-4">
             <span className="font-mono text-[0.6875rem] tracking-widest text-on-surface-variant">
-              {t('marketMap.selectMarketNode')}
+              {markers.length === 0 ? t('marketMap.noFishMarkets') : t('marketMap.selectMarketNode')}
             </span>
           </div>
         )}
@@ -326,6 +359,7 @@ export default function MarketMapPage() {
             { l: t('marketMap.highTrust'), c: "bg-secondary" },
             { l: t('marketMap.mediumTrust'), c: "bg-neon" },
             { l: t('marketMap.lowTrust'), c: "bg-error" },
+            { l: t('marketMap.unrated'), c: "bg-outline-variant" },
           ].map((x) => (
             <div key={x.l} className="flex items-center gap-2">
               <div className={`w-6 h-3 ${x.c} rounded-sm`} />

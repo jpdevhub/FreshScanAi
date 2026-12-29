@@ -122,7 +122,7 @@ Every PR must pass **all** of the following before a review will begin. The CI p
 | Frontend lint | `npm run lint` | ESLint errors in TypeScript/React code |
 | Frontend build | `npm run build` | TypeScript compile error or Vite build failure |
 | Backend lint | `ruff check . --config ruff.toml` | PEP 8 / style violations in Python code |
-| Backend tests | `python -m pytest tests/test_ci.py -v` | Regression in a CI-covered endpoint |
+| Backend tests | `python -m pytest tests/test_ci.py tests/test_markets.py -v` | Regression in CI-covered backend behavior |
 
 Do not open a PR if any of these are failing locally. Fix them first.
 
@@ -177,7 +177,7 @@ Use the template that loads automatically from `.github/PULL_REQUEST_TEMPLATE.md
 
 ```bash
 cd backend
-python -m pytest tests/test_ci.py -v
+python -m pytest tests/test_ci.py tests/test_markets.py -v
 ```
 
 - All new API endpoints must have at least one test in `backend/tests/` or as a new `test_*.py` file.
