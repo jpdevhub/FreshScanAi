@@ -7,7 +7,8 @@
 | CI | Pull requests and pushes to `main` | Frontend lint/build, backend Ruff and smoke tests, including fish-market parsing |
 | Backend deployment | Backend changes merged into `main` | Push the backend subtree to Hugging Face Spaces after backend CI passes |
 | Map data monitor | Daily at 03:17 UTC and manually | Check deployed health and market response contracts; fail visibly if unverified locations receive a trust score |
-| Dependabot | Monthly | Open small npm, Python, and GitHub Actions dependency update PRs for maintainer review |
+
+Dependency upgrades are reviewed and submitted through regular maintainer or contributor PRs. Check published security advisories when choosing their priority.
 
 Run the map monitor locally with `python scripts/check-map-api.py`. Set `FRESHSCAN_API_BASE` to check a non-production instance.
 
