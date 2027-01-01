@@ -425,9 +425,16 @@ Single-image auto-scan. Supports demo mode (no PyTorch) and real inference.
 | Field | Type | Description |
 |-------|------|-------------|
 | `image` | File | Any fish photo (auto-classifies region type) |
+| `source` | String | Optional. `edge_onnx` to save a browser-computed result; omit or `server` for a server prediction |
+| `fused_score` | Float | Required with `edge_onnx`. Freshness score from 0 to 1 |
+| `freshness_label` | String | Required with `edge_onnx`. `Fresh`, `Moderate` or `Spoiled`, matching the score |
 
 - **Real inference:** Uses `router.py` to classify image type (body/eye/gill), then routes through Stream A or B
 - **Demo mode (no PyTorch):** Generates statistically realistic randomized scores to simulate the full UX
+
+**Edge results (`source=edge_onnx`)** are stored without running server models. The server cannot verify them: it only checks that the score is in range and the label matches it. They are saved with `inference_source = 'edge_onnx'` (server predictions use `server`), returned with `"source": "edge_onnx"`, marked as unverified on the analysis page, and not served by the public report endpoint. They carry no `vendor_id`, so they do not feed vendor trust scores. No per-region biomarkers are stored. Invalid metadata returns 422, and a failed database write returns 503.
+
+Existing databases need `backend/migrations/add_scan_inference_source.sql` applied before edge results can be saved.
 
 ---
 

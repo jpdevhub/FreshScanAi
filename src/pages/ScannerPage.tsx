@@ -126,6 +126,8 @@ export default function ScannerPage() {
   );
   const [progress, setProgress] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [cameraErrorKey, setCameraErrorKey] = useState<string | null>(null);
 
@@ -133,6 +135,9 @@ export default function ScannerPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  // Bumped on every new scan/reset so a slow save cannot act on a newer one
+  const runIdRef = useRef(0);
+  useEffect(() => () => void (runIdRef.current += 1), []);
 
   // ── Pre-warm ONNX engine on mount (runs in background) ────────────────────
   useEffect(() => {
@@ -217,6 +222,9 @@ export default function ScannerPage() {
       setErrorKey("");
       setInferenceMode(null);
       sessionStorage.removeItem("lastScanId");
+      setSaveFailed(false);
+      setSaving(false);
+      const runId = ++runIdRef.current;
 
       // Store preview
       const url = URL.createObjectURL(blob);
@@ -268,35 +276,44 @@ export default function ScannerPage() {
         });
         setScanPhase("done");
 
-        // Best-effort backend save (non-blocking, offline-safe)
+        // Save the result, and only leave this page once it is stored —
+        // otherwise /analysis would show an older scan than the one above.
+        setSaving(true);
         const canvas = document.createElement("canvas");
         canvas.width = 224;
         canvas.height = 224;
         canvas.getContext("2d")?.drawImage(imgEl, 0, 0, 224, 224);
-        canvas.toBlob(
-          async (saveBlob) => {
-            if (!saveBlob) return;
-            try {
-              const saved = await api.submitScan(
-                saveBlob,
-                {
-                  freshness_label: fusion.label,
-                  fused_score: fusion.fusedScore,
-                  source: "edge_onnx",
-                },
-              );
-              if (saved?.scan?.scan_id) {
-                sessionStorage.setItem("lastScanId", saved.scan.scan_id);
-              }
-            } catch {
-              /* offline or backend down — result still shown locally */
-            }
-          },
-          "image/jpeg",
-          0.85,
-        );
+        const showResult = new Promise((resolve) => setTimeout(resolve, 1800));
+        let savedId: string | undefined;
+        try {
+          const saveBlob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, "image/jpeg", 0.85),
+          );
+          if (saveBlob) {
+            const saved = await api.submitScan(
+              saveBlob,
+              {
+                freshness_label: fusion.label,
+                fused_score: fusion.fusedScore,
+                source: "edge_onnx",
+              },
+              { silent: true },
+            );
+            savedId = saved?.scan?.scan_id;
+          }
+        } catch {
+          /* offline or backend down — result still shown locally */
+        }
+        await showResult;
+        if (runId !== runIdRef.current) return;
+        setSaving(false);
 
-        setTimeout(() => navigate("/analysis"), 1800);
+        if (savedId) {
+          sessionStorage.setItem("lastScanId", savedId);
+          navigate("/analysis");
+        } else {
+          setSaveFailed(true);
+        }
       } catch (err) {
         stopProgress(0);
         let key = 'scanner.inferenceFailed'; // Fallback key
@@ -351,6 +368,9 @@ export default function ScannerPage() {
 
   // ── Reset ──────────────────────────────────────────────────────────────────
   const resetScan = useCallback(() => {
+    runIdRef.current += 1;
+    setSaveFailed(false);
+    setSaving(false);
     setScanPhase("idle");
     setResult(null);
     setErrorKey("");
@@ -608,10 +628,20 @@ export default function ScannerPage() {
                   </div>
                 </div>
 
+                {saveFailed && (
+                  <p
+                    role="status"
+                    className="font-[family-name:var(--font-mono)] text-[0.55rem] tracking-widest text-error text-center"
+                  >
+                    {t('scanner.resultNotSaved')}
+                  </p>
+                )}
+
                 <div className="flex gap-3">
                   <button
                     onClick={() => navigate("/analysis")}
-                    className="flex-1 py-3 bg-neon text-on-primary font-[family-name:var(--font-display)] font-bold text-xs tracking-wider border-none cursor-pointer flex items-center justify-center hover:bg-neon-dim transition-all duration-200"
+                    disabled={saving || saveFailed}
+                    className="flex-1 py-3 bg-neon text-on-primary font-[family-name:var(--font-display)] font-bold text-xs tracking-wider border-none cursor-pointer flex items-center justify-center hover:bg-neon-dim transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {t('scanner.viewAnalysisButton')}
                   </button>
@@ -623,8 +653,8 @@ export default function ScannerPage() {
                   </button>
                 </div>
 
-                {/* Grade-A shareable report — only when backend scan ID available */}
-                {freshness !== null && freshness >= 85 && (
+                {/* Grade-A shareable report — server predictions only */}
+                {inferenceMode === "cloud" && freshness !== null && freshness >= 85 && (
                   <button
                     onClick={() => {
                       const scanId = sessionStorage.getItem("lastScanId");

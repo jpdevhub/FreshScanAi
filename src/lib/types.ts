@@ -32,6 +32,7 @@ export interface ScanResult {
     alert_flags: string[];
   };
   photo_url?: string | null;
+  source?: 'server' | 'edge_onnx';
   market_name?: string | null;
   timestamp?: string | null;
 }

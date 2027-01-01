@@ -109,6 +109,12 @@ export default function AnalysisDashboard() {
           className="mb-6"
         />
 
+        {scan.source === 'edge_onnx' && (
+          <p className="inline-block border border-neon text-neon bg-neon/10 px-2 py-1 mb-6 font-[family-name:var(--font-mono)] text-[0.5625rem] tracking-widest">
+            {t('dashboard.edgeUnverified')}
+          </p>
+        )}
+
         {/* Score + Species row */}
         <div className="flex flex-col md:flex-row gap-6 mb-8">
           {/* Main score card */}

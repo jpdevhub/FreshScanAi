@@ -15,6 +15,7 @@ from fastapi_cache.backends.inmemory import InMemoryBackend
 from fastapi_cache.decorator import cache
 from chat_router import router as chat_router
 from markets import sample_markets
+from edge_result import EDGE_SOURCE, SERVER_SOURCE, edge_result_fields, parse_edge_score
 
 from config import settings
 
@@ -293,6 +294,7 @@ def _row_to_payload(row: dict) -> dict:
             "alert_flags": alerts,
         },
         "photo_url": photos[0] if photos else None,
+        "source": row.get("inference_source") or SERVER_SOURCE,
         "market_name": row.get("market_name"),
         "timestamp": row.get("timestamp"),
     }
@@ -396,7 +398,12 @@ async def get_public_report(scan_id: str):
         resp = _db().table("scans").select("*").eq("id", scan_id).execute()
         if not resp.data:
             raise HTTPException(status_code=404, detail="Scan not found")
+        # Edge scores are client-reported, so they cannot back a public report.
+        if resp.data[0].get("inference_source") == EDGE_SOURCE:
+            raise HTTPException(status_code=404, detail="Scan not found")
         return {"success": True, "scan": resp.data[0]}
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 
@@ -501,14 +508,57 @@ async def process_scan(
     return {"success": True, "scan": payload}
 
 
+async def _save_edge_scan(image_bytes: bytes, user_id: str, score: float) -> dict:
+    """Persist a browser-computed result as-is, without running server models."""
+    try:
+        Image.open(io.BytesIO(image_bytes)).verify()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid image file: {exc}")
+
+    scan_id = str(uuid.uuid4())
+    fields = edge_result_fields(score)
+    photo_url = await _upload_image(image_bytes, user_id, scan_id)
+    row = {
+        "id": scan_id,
+        "user_id": user_id,
+        "final_grade": fields["grade"],
+        "confidence_score": score,
+        "image_type": "BODY",
+        "freshness_index": fields["freshness_index"],
+        "scan_display_id": _generate_display_id(),
+        "species_detected": "Rohu Carp",
+        "biomarker_json": {},
+        "storage_hours": fields["consume_within_hours"],
+        "alert_flags": [],
+        "photo_urls": [photo_url] if photo_url else [],
+        "inference_source": EDGE_SOURCE,
+    }
+    try:
+        _db().table("scans").insert(row).execute()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # The client must not be told a scan was saved when it was not.
+        print(f"DB write failed (edge): {exc}")
+        raise HTTPException(status_code=503, detail="Could not save scan.")
+
+    return {"success": True, "scan": _row_to_payload(row)}
+
+
 @app.post("/api/v1/scan-auto")
 @limiter.limit("20/minute")
 async def scan_auto(
     request: Request,
     image: UploadFile = File(...),
+    source: Optional[str] = Form(default=None),
+    freshness_label: Optional[str] = Form(default=None),
+    fused_score: Optional[float] = Form(default=None),
     current_user=Depends(get_current_user),
 ):
+    edge_score = parse_edge_score(source, freshness_label, fused_score)
     image_bytes = await image.read()
+    if edge_score is not None:
+        return await _save_edge_scan(image_bytes, str(current_user.id), edge_score)
     scan_id = str(uuid.uuid4())
     display_id = _generate_display_id()
 

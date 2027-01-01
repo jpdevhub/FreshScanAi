@@ -120,6 +120,7 @@ ALTER TABLE public.scans ADD COLUMN IF NOT EXISTS storage_hours    INTEGER DEFAU
 ALTER TABLE public.scans ADD COLUMN IF NOT EXISTS alert_flags      TEXT[] DEFAULT '{}';
 ALTER TABLE public.scans ADD COLUMN IF NOT EXISTS market_name      TEXT;
 ALTER TABLE public.scans ADD COLUMN IF NOT EXISTS is_target_domain BOOLEAN DEFAULT false;
+ALTER TABLE public.scans ADD COLUMN IF NOT EXISTS inference_source TEXT NOT NULL DEFAULT 'server';
 
 CREATE INDEX IF NOT EXISTS scans_user_id_idx    ON public.scans (user_id);
 CREATE INDEX IF NOT EXISTS scans_vendor_id_idx  ON public.scans (vendor_id);
