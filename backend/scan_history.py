@@ -11,23 +11,26 @@ STATS_BATCH_SIZE = 1000
 def fetch_freshness_scores(db: Client, user_id: str) -> list[int]:
     """Return the freshness index of every scan the user has made.
 
-    PostgREST caps the rows in one response (`max_rows`), so read in batches and
-    use the exact count, not the batch length, to know when all rows are in.
+    PostgREST caps the rows in one response (`max_rows`), so read in batches. Each
+    batch starts after the last `id` read, so a scan saved meanwhile cannot make a
+    row repeat. `count` is the number of rows left, including this batch.
     """
     scores: list[int] = []
+    last_id: str | None = None
     while True:
-        resp = (
+        query = (
             db.table("scans")
-            .select("freshness_index", count="exact")
+            .select("id, freshness_index", count="exact")
             .eq("user_id", user_id)
-            .order("id")
-            .range(len(scores), len(scores) + STATS_BATCH_SIZE - 1)
-            .execute()
         )
+        if last_id is not None:
+            query = query.gt("id", last_id)
+        resp = query.order("id").limit(STATS_BATCH_SIZE).execute()
         rows = resp.data or []
         scores.extend(row.get("freshness_index") or 0 for row in rows)
-        if not rows or len(scores) >= (resp.count or 0):
+        if not rows or len(rows) >= (resp.count or 0):
             return scores
+        last_id = rows[-1]["id"]
 
 
 def summarize_scores(scores: list[int]) -> dict[str, int]:

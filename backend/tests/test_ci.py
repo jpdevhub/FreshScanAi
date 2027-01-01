@@ -141,6 +141,10 @@ class FakeScansQuery:
         self.rows = [row for row in self.rows if row[column] == value]
         return self
 
+    def gt(self, column, value):
+        self.rows = [row for row in self.rows if row[column] > value]
+        return self
+
     def order(self, column, desc=False):
         self.rows = sorted(self.rows, key=lambda row: row[column], reverse=desc)
         return self
@@ -148,6 +152,9 @@ class FakeScansQuery:
     def range(self, start, end):
         self.bounds = (start, min(end + 1, start + self.max_rows))
         return self
+
+    def limit(self, size):
+        return self.range(0, size - 1)
 
     def execute(self):
         start, stop = self.bounds
@@ -216,6 +223,25 @@ def test_history_stats_read_past_the_database_row_cap(max_rows):
     assert body["stats"] == {
         "total_scans": 2500, "avg_freshness_index": 64, "fresh_rate_percent": 60
     }
+
+
+def test_history_stats_do_not_repeat_a_row_when_a_scan_is_added_mid_read():
+    from scan_history import fetch_freshness_scores
+
+    rows = _scan_rows("me", list(range(5)))
+    early_row = {**rows[0], "id": "me-", "freshness_index": 99}
+    queries = []
+
+    def table(_name):
+        # The new scan sorts before every row that the first batch returned.
+        current = rows if not queries else [early_row, *rows]
+        queries.append(FakeScansQuery(current, max_rows=2))
+        return queries[-1]
+
+    scores = fetch_freshness_scores(SimpleNamespace(table=table), "me")
+
+    assert scores == [0, 1, 2, 3, 4]
+    assert len(queries) == 3
 
 
 def test_history_counts_a_missing_score_as_zero():
