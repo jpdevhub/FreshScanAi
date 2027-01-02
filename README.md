@@ -126,6 +126,8 @@ DEV_BYPASS_AUTH=true   # never set true in production
 | `npm run dev` | Start frontend and backend concurrently |
 | `npm run build` | Production build (TypeScript + Vite) |
 | `npm run lint` | Run ESLint across the codebase |
+| `npm run check` | Frontend lint/build, backend Ruff and all isolated backend tests; install `backend/requirements-ci.txt` first |
+| `npm run check:services` | Read-only deployed backend and market API smoke checks |
 | `npm run supabase:start` | Start local Supabase Docker containers |
 | `npm run supabase:stop` | Stop local Supabase Docker containers |
 | `npm run supabase:reset` | Wipe and re-apply migrations with seed data |
@@ -190,6 +192,9 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before openin
 For Social Winter of Code Season 7, see the [SWoC contributor guide](docs/SWOC_CONTRIBUTORS.md) for issue claiming, difficulty labels, and review expectations.
 
 See [automation](docs/AUTOMATION.md) for CI, deployment, map monitoring, dependency updates, and proposed contributor tasks.
+
+Maintainers can use the [review guide](docs/MAINTAINER_REVIEW.md) for baseline
+setup, PR acceptance checks, migration review, and post-merge verification.
 
 1. Fork the repository
 2. Create a branch: `git checkout -b feat/your-feature`
