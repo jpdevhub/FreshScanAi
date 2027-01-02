@@ -442,11 +442,15 @@ Existing databases need `backend/migrations/add_scan_inference_source.sql` appli
 Returns the most recent scan for the authenticated user.
 
 #### `GET /api/v1/scans/history?limit=20&offset=0`  *(requires auth)*
-Returns paginated scan history with aggregate statistics.
+Returns one page of scan history, newest first, with statistics for the full history.
+
+- `count` is the number of scans in this page.
+- `stats` covers all of the user's scans, so it is the same for every `limit` and `offset`. With no scans, all three values are `0`.
 
 **Response includes:**
 ```json
 {
+  "count": 20,
   "stats": {
     "total_scans": 45,
     "avg_freshness_index": 78,

@@ -46,7 +46,7 @@ class FakeDB:
         self._pending = row
         return self
 
-    def select(self, *_args: str) -> "FakeDB":
+    def select(self, *_args: str, **_kwargs: str) -> "FakeDB":
         return self
 
     def eq(self, key: str, value: str) -> "FakeDB":
@@ -68,7 +68,7 @@ class FakeDB:
                 raise RuntimeError("database down")
             self.rows.append(self._pending)
         data = [r for r in self.rows if all(r.get(k) == v for k, v in self._filters.items())]
-        return MagicMock(data=data)
+        return MagicMock(data=data, count=len(data))
 
 
 @pytest.fixture

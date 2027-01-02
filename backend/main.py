@@ -16,6 +16,7 @@ from fastapi_cache.decorator import cache
 from chat_router import router as chat_router
 from markets import sample_markets
 from edge_result import EDGE_SOURCE, SERVER_SOURCE, edge_result_fields, parse_edge_score
+from scan_history import fetch_scan_history
 
 from config import settings
 
@@ -699,49 +700,7 @@ async def get_scan_history(
     current_user=Depends(get_current_user),
 ):
     try:
-        resp = (
-            _db()
-            .table("scans")
-            .select(
-                "id, scan_display_id, species_detected, freshness_index, "
-                "final_grade, market_name, timestamp, photo_urls, "
-                "confidence_score, image_type"
-            )
-            .eq("user_id", str(current_user.id))
-            .order("timestamp", desc=True)
-            .range(offset, offset + limit - 1)
-            .execute()
-        )
-        rows = resp.data or []
-        total = len(rows)
-        avg_idx = int(sum(r.get("freshness_index") or 0 for r in rows) / total) if total else 0
-        fresh_n = sum(1 for r in rows if (r.get("freshness_index") or 0) >= 65)
-
-        return {
-            "success": True,
-            "count": total,
-            "stats": {
-                "total_scans": total,
-                "avg_freshness_index": avg_idx,
-                "fresh_rate_percent": round((fresh_n / total) * 100) if total else 0,
-            },
-            "scans": [
-                {
-                    "id": r["id"],
-                    "scan_display_id": r.get("scan_display_id") or r["id"][:8].upper(),
-                    "species_detected": r.get("species_detected") or "Rohu Carp",
-                    "freshness_index": r.get("freshness_index") or 0,
-                    "grade": r.get("final_grade") or "C",
-                    "is_fresh": (r.get("freshness_index") or 0) >= 65,
-                    "market_name": r.get("market_name") or "Unknown Market",
-                    "timestamp": r.get("timestamp"),
-                    "photo_url": (r.get("photo_urls") or [""])[0],
-                    "confidence_score": r.get("confidence_score"),
-                    "image_type": r.get("image_type"),
-                }
-                for r in rows
-            ],
-        }
+        return fetch_scan_history(_db(), str(current_user.id), limit, offset)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 

@@ -1,13 +1,16 @@
 name: Greetings
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened]
   issues:
     types: [opened]
 
 jobs:
   greeting:
+    # Fork PR tokens cannot write comments. Keep issue/same-repository greetings
+    # without enabling the privileged pull_request_target event.
+    if: github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       issues: write
