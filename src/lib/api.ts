@@ -150,8 +150,8 @@ export const api = {
   getMe: (): Promise<UserProfile> => apiFetch<UserProfile>("/api/v1/auth/me"),
 
   // ── Scans ────────────────────────────────────────────────────────────────
-  // meta is optional — when provided (edge inference path), the backend skips
-  // running its own ML pipeline and just stores the result we computed locally.
+  // meta is optional — when source is "edge_onnx", the backend skips its own ML
+  // pipeline and stores the result we computed locally, marked as unverified.
   submitScan: async (
     blob: Blob,
     meta?: EdgeInferenceMeta,

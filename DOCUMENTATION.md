@@ -425,9 +425,16 @@ Single-image auto-scan. Supports demo mode (no PyTorch) and real inference.
 | Field | Type | Description |
 |-------|------|-------------|
 | `image` | File | Any fish photo (auto-classifies region type) |
+| `source` | String | Optional. `edge_onnx` to save a browser-computed result; omit or `server` for a server prediction |
+| `fused_score` | Float | Required with `edge_onnx`. Freshness score from 0 to 1 |
+| `freshness_label` | String | Required with `edge_onnx`. `Fresh`, `Moderate` or `Spoiled`, matching the score |
 
 - **Real inference:** Uses `router.py` to classify image type (body/eye/gill), then routes through Stream A or B
 - **Demo mode (no PyTorch):** Generates statistically realistic randomized scores to simulate the full UX
+
+**Edge results (`source=edge_onnx`)** are stored without running server models. The server cannot verify them: it only checks that the score is in range and the label matches it. They are saved with `inference_source = 'edge_onnx'` (server predictions use `server`), returned with `"source": "edge_onnx"`, marked as unverified on the analysis page, and not served by the public report endpoint. They carry no `vendor_id`, so they do not feed vendor trust scores. No per-region biomarkers are stored, and these scans are returned with `"biomarkers": null`; the analysis page shows them as unavailable. Invalid metadata returns 422, and a failed database write returns 503.
+
+Existing databases need the `inference_source` migration before this version is deployed; see [Rolling out edge result storage](#rolling-out-edge-result-storage).
 
 ---
 
@@ -876,6 +883,17 @@ npm run dev
 - Models: Mount as volume or download via startup script
 - Database: Supabase (managed PostgreSQL)
 - Storage: Supabase Storage (`scan-images` bucket)
+
+### Rolling out edge result storage
+
+Apply the migration first. The new save path has no feature flag: it is enabled as soon as the new backend is deployed, and pushes to `main` that touch `backend/` deploy it automatically. So finish steps 1 and 2 **before merging**.
+
+1. Apply `backend/migrations/add_scan_inference_source.sql` to the production database (Supabase SQL editor). It is safe to run twice, and the previous backend keeps working with the new column.
+2. Check that the column exists: `select inference_source from scans limit 1;`
+3. Deploy the frontend. It also works with the previous backend.
+4. Deploy the backend. A frontend from before this change cannot display `"biomarkers": null`, so confirm step 3 is live first, and reload tabs opened before it.
+
+If the migration is missing, edge saves return 503; server scans are unaffected.
 
 ---
 
