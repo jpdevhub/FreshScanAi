@@ -39,28 +39,60 @@ else
   ok ".env.local already exists"
 fi
 
-# ── Step 3: Python venv ───────────────────────────────────────────────────────
+
+# ── Step 3: Python venv (cross-platform) ─────────────────────────────────────
+
 log "Creating Python virtual environment..."
+
+# Detect python command
+if command -v python3 >/dev/null 2>&1; then
+  PYTHON=python3
+elif command -v python >/dev/null 2>&1; then
+  PYTHON=python
+else
+  echo "Python not found. Please install Python 3.12+"
+  exit 1
+fi
+# Verify Python >= 3.12
+if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'; then
+  echo "  [ERR] Python 3.12+ is required (found $("$PYTHON" --version 2>&1)). Please install Python 3.12+ and re-run."
+  exit 1
+fi
+
+# Create venv if missing
 if [ ! -d "$REPO_ROOT/.venv" ]; then
-  python3 -m venv "$REPO_ROOT/.venv"
+  "$PYTHON" -m venv "$REPO_ROOT/.venv"
   ok ".venv created"
 else
   ok ".venv already exists"
 fi
 
+# Detect and verify OS-style venv python
+if [ -x "$REPO_ROOT/.venv/Scripts/python.exe" ]; then
+  VENV_PY="$REPO_ROOT/.venv/Scripts/python.exe"
+elif [ -x "$REPO_ROOT/.venv/bin/python" ]; then
+  VENV_PY="$REPO_ROOT/.venv/bin/python"
+else
+  warn "Virtual environment Python not found or not executable in .venv/Scripts/python.exe or .venv/bin/python."
+  warn "Delete .venv and re-run this script."
+  exit 1
+fi
+
 log "Installing Python dependencies..."
-"$REPO_ROOT/.venv/bin/pip" install --quiet --upgrade pip
-"$REPO_ROOT/.venv/bin/pip" install --quiet -r "$BACKEND/requirements.txt"
+
+"$VENV_PY" -m pip install --upgrade pip
+"$VENV_PY" -m pip install -r "$BACKEND/requirements.txt"
+
 ok "Python packages installed"
 
 # ── Step 4: Check for Supabase CLI + Docker ────────────────────────────────────
 USE_LOCAL_SUPABASE=false
 
-if ! command -v supabase &>/dev/null; then
+if ! command -v supabase >/dev/null 2>&1; then
   warn "Supabase CLI not found. Skipping local DB setup."
   warn "Install it with: brew install supabase/tap/supabase"
   warn "Then re-run this script to get a fully local database."
-elif ! docker info &>/dev/null 2>&1; then
+elif ! docker info >/dev/null 2>&1; then
   warn "Docker is not running. Skipping local DB setup."
   warn "Start Docker Desktop, then re-run this script."
 else
