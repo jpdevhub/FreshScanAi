@@ -53,6 +53,11 @@ else
   echo "Python not found. Please install Python 3.12+"
   exit 1
 fi
+# Verify Python >= 3.12
+if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'; then
+  echo "  [ERR] Python 3.12+ is required (found $("$PYTHON" --version 2>&1)). Please install Python 3.12+ and re-run."
+  exit 1
+fi
 
 # Create venv if missing
 if [ ! -d "$REPO_ROOT/.venv" ]; then
