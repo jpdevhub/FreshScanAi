@@ -189,7 +189,7 @@ export default function MarketMapPage() {
   }, []);
 
   return (
-    <div className="h-[calc(100vh-4rem)] flex flex-col relative z-0">
+    <div className="h-[calc(100dvh-8rem)] md:h-[calc(100dvh-4rem)] flex flex-col relative z-0">
       {/* Header */}
       <div className="px-6 md:px-16 py-6 bg-surface-low z-20 shadow-md">
         <StatusTerminal
@@ -214,7 +214,7 @@ export default function MarketMapPage() {
       </div>
 
       {/* Map */}
-      <div className="flex-1 relative z-10 min-h-0 bg-surface-lowest">
+      <div className="flex-1 relative z-10 min-h-24 bg-surface-lowest">
         <MapContainer
           center={mapCenter}
           zoom={12}
@@ -260,30 +260,24 @@ export default function MarketMapPage() {
       </div>
 
       {/* Bottom panel */}
-      <div className="bg-surface-low px-6 md:px-16 py-6 z-20">
+      <div className={`bg-surface-low z-20 ${
+        loading ? "max-h-[40%] overflow-y-auto pl-4 pr-20 py-2 md:pl-16 md:py-4" : "px-6 md:px-16 py-6"
+      }`}>
         {errorKey && (
           <p className="text-error font-mono text-xs tracking-widest text-center mb-4">
             {t(errorKey)}
           </p>
         )}
         {loading ? (
-          /* SKELETON LOADER STATE */
-          <div className="space-y-3" aria-busy="true" aria-label="Loading market data">
+          <div
+            className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3"
+            aria-busy="true"
+            aria-label="Loading market data"
+          >
             {Array.from({ length: 6 }).map((_, index) => (
-              <GlassCard key={index} className="p-4" variant="tonal">
-                <div className="flex items-start justify-between mb-2">
-                  <div className="space-y-2">
-                    <Skeleton className="h-5 w-36" />
-                    <Skeleton className="h-2.5 w-20" />
-                  </div>
-                  <div className="text-right space-y-2 flex flex-col items-end">
-                    <Skeleton className="h-6 w-12" />
-                    <Skeleton className="h-2 w-16" />
-                  </div>
-                </div>
-                <div className="h-1.5 w-full bg-surface-highest">
-                  <Skeleton className="h-full w-full" />
-                </div>
+              <GlassCard key={index} className="space-y-1.5 p-2 md:p-3" variant="void">
+                <Skeleton className="h-3 w-3/4 md:h-4" />
+                <Skeleton className="h-2 w-2/5 md:h-3" />
               </GlassCard>
             ))}
           </div>
