@@ -137,4 +137,4 @@ jobs:
           # We need to split the backend directory into its own commit history
           # and FORCE push it to HF Spaces, making GitHub the single source of truth.
           COMMIT_HASH=$(git subtree split --prefix backend main)
-          git push https://karansingh12:${HF_TOKEN}@huggingface.co/spaces/karansingh12/freshscan-api ${COMMIT_HASH}:main --force
+          git push "https://karansingh12:${HF_TOKEN}@huggingface.co/spaces/karansingh12/freshscan-api" "${COMMIT_HASH}:main" --force
