@@ -37,6 +37,19 @@ for the complete lightweight review baseline.
 
 ---
 
+### Windows Setup (Git Bash & WSL)
+
+From the repository root in Git Bash or WSL, run
+
+```sh
+sh scripts/dev-setup.sh
+```
+
+Git Bash uses `python` to create a Windows virtual environment. WSL uses
+`python3` for a new environment, just like Linux and macOS. If you already
+have a Windows environment on a mounted drive, WSL can reuse
+`.venv/Scripts/python.exe` with Windows interop enabled.
+
 ## Understanding the Codebase
 
 Read [DOCUMENTATION.md](DOCUMENTATION.md) before touching any of the following areas. A PR that contradicts the documented architecture will be rejected regardless of code quality.
