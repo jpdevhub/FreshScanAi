@@ -31,6 +31,10 @@ Thank you for your interest in contributing.
 
 SWoC Season 7 contributors should also read [docs/SWOC_CONTRIBUTORS.md](docs/SWOC_CONTRIBUTORS.md).
 
+Maintainers follow the [review guide](docs/MAINTAINER_REVIEW.md). After installing
+the frontend and `backend/requirements-ci.txt` dependencies, run `npm run check`
+for the complete lightweight review baseline.
+
 ---
 
 ## Understanding the Codebase
@@ -122,7 +126,7 @@ Every PR must pass **all** of the following before a review will begin. The CI p
 | Frontend lint | `npm run lint` | ESLint errors in TypeScript/React code |
 | Frontend build | `npm run build` | TypeScript compile error or Vite build failure |
 | Backend lint | `ruff check . --config ruff.toml` | PEP 8 / style violations in Python code |
-| Backend tests | `python -m pytest tests/test_ci.py tests/test_markets.py -v` | Regression in CI-covered backend behavior |
+| Backend tests | `python -m pytest tests -v` | Regression in backend behavior |
 
 Do not open a PR if any of these are failing locally. Fix them first.
 
@@ -177,7 +181,7 @@ Use the template that loads automatically from `.github/PULL_REQUEST_TEMPLATE.md
 
 ```bash
 cd backend
-python -m pytest tests/test_ci.py tests/test_markets.py -v
+python -m pytest tests -v
 ```
 
 - All new API endpoints must have at least one test in `backend/tests/` or as a new `test_*.py` file.

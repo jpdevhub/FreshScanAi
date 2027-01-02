@@ -6,10 +6,18 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   frontend-lint:
     name: Frontend Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
 
@@ -27,6 +35,7 @@ jobs:
   frontend-build:
     name: Frontend Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: frontend-lint
     steps:
       - uses: actions/checkout@v6
@@ -48,11 +57,16 @@ jobs:
   backend-lint-and-test:
     name: Backend Lint and Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
 
       - uses: actions/setup-python@v6
         with:
@@ -62,11 +76,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-ci.txt
 
-      - name: Lint with Ruff
-        run: ruff check . --config ruff.toml
-
-      - name: Run tests
-        run: python -m pytest tests/test_ci.py tests/test_markets.py -v
+      - name: Run backend review checks
+        working-directory: .
+        run: npm run check:backend
         env:
           DEV_BYPASS_AUTH: "false"
           DEV_BYPASS_TOKEN: ci-test-token
@@ -93,6 +105,7 @@ jobs:
 
   deploy-backend-to-hf-spaces:
     name: Deploy Backend → HF Spaces
+    timeout-minutes: 15
     # Only deploy on push to main if backend files changed
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check-backend-changes.outputs.backend == 'true'
     needs: [backend-lint-and-test, check-backend-changes]
@@ -124,4 +137,4 @@ jobs:
           # We need to split the backend directory into its own commit history
           # and FORCE push it to HF Spaces, making GitHub the single source of truth.
           COMMIT_HASH=$(git subtree split --prefix backend main)
-          git push https://karansingh12:${HF_TOKEN}@huggingface.co/spaces/karansingh12/freshscan-api ${COMMIT_HASH}:main --force
+          git push "https://karansingh12:${HF_TOKEN}@huggingface.co/spaces/karansingh12/freshscan-api" "${COMMIT_HASH}:main" --force
