@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # ─────────────────────────────────────────────────────────────────────────────
 # FreshScan AI — Local Dev Setup Script
 # Run once after cloning: sh scripts/dev-setup.sh
@@ -8,42 +8,20 @@ set -e
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BACKEND="$REPO_ROOT/backend"
 
-# ── OS Detection for cross-platform Python & pip paths ────────────────────────
-if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" || "$OSTYPE" == "cygwin" ]]; then
-  PYTHON_CMD="python"
-  VENV_PYTHON="$REPO_ROOT/.venv/Scripts/python"
-  VENV_PIP="$REPO_ROOT/.venv/Scripts/pip"
-elif grep -qi microsoft /proc/version 2>/dev/null; then
-  # WSL environment: check if Windows venv exists, otherwise use Linux paths
-  if [ -f "$REPO_ROOT/.venv/Scripts/pip.exe" ] || [ -f "$REPO_ROOT/.venv/Scripts/pip" ]; then
-    PYTHON_CMD="python"
-    VENV_PYTHON="$REPO_ROOT/.venv/Scripts/python"
-    VENV_PIP="$REPO_ROOT/.venv/Scripts/pip"
-  else
-    PYTHON_CMD="python3"
-    VENV_PYTHON="$REPO_ROOT/.venv/bin/python3"
-    VENV_PIP="$REPO_ROOT/.venv/bin/pip"
-  fi
-else
-  PYTHON_CMD="python3"
-  VENV_PYTHON="$REPO_ROOT/.venv/bin/python3"
-  VENV_PIP="$REPO_ROOT/.venv/bin/pip"
-fi
-
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 BOLD='\033[1m'
 RESET='\033[0m'
 
-log()  { echo -e "${CYAN}[setup]${RESET} $1"; }
-ok()   { echo -e "${GREEN}  [OK]${RESET} $1"; }
-warn() { echo -e "${YELLOW}  [WARN]${RESET}  $1"; }
+log()  { printf '%b\n' "${CYAN}[setup]${RESET} $1"; }
+ok()   { printf '%b\n' "${GREEN}  [OK]${RESET} $1"; }
+warn() { printf '%b\n' "${YELLOW}  [WARN]${RESET}  $1"; }
 
 echo ""
-echo -e "${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-echo -e "${BOLD}   FreshScan AI — Local Dev Setup${RESET}"
-echo -e "${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+printf '%b\n' "${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+printf '%b\n' "${BOLD}   FreshScan AI — Local Dev Setup${RESET}"
+printf '%b\n' "${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
 echo ""
 
 # ── Step 1: Frontend deps ─────────────────────────────────────────────────────
@@ -64,25 +42,39 @@ fi
 # ── Step 3: Python venv ───────────────────────────────────────────────────────
 log "Creating Python virtual environment..."
 if [ ! -d "$REPO_ROOT/.venv" ]; then
-  "$PYTHON_CMD" -m venv "$REPO_ROOT/.venv"
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*|Windows_NT) python -m venv .venv ;;
+    *) python3 -m venv .venv ;;
+  esac
   ok ".venv created"
 else
   ok ".venv already exists"
 fi
 
+# WSL can reuse a Windows venv on a mounted drive with interop enabled.
+if [ -x ".venv/bin/python3" ]; then
+  VENV_PYTHON=".venv/bin/python3"
+elif [ -x ".venv/Scripts/python.exe" ]; then
+  VENV_PYTHON=".venv/Scripts/python.exe"
+else
+  warn "No usable Python interpreter in .venv. Move it aside and run setup again."
+  exit 1
+fi
+
 log "Installing Python dependencies..."
 "$VENV_PYTHON" -m pip install --quiet --upgrade pip
-"$VENV_PIP" install --quiet -r "$BACKEND/requirements.txt"
+# Keep the path relative so Windows Python can resolve it from WSL.
+"$VENV_PYTHON" -m pip install --quiet -r backend/requirements.txt
 ok "Python packages installed"
 
 # ── Step 4: Check for Supabase CLI + Docker ────────────────────────────────────
 USE_LOCAL_SUPABASE=false
 
-if ! command -v supabase &>/dev/null; then
+if ! command -v supabase >/dev/null 2>&1; then
   warn "Supabase CLI not found. Skipping local DB setup."
   warn "Install it with: brew install supabase/tap/supabase"
   warn "Then re-run this script to get a fully local database."
-elif ! docker info &>/dev/null 2>&1; then
+elif ! docker info >/dev/null 2>&1; then
   warn "Docker is not running. Skipping local DB setup."
   warn "Start Docker Desktop, then re-run this script."
 else
@@ -143,21 +135,21 @@ fi
 
 # ── Done ───────────────────────────────────────────────────────────────────────
 echo ""
-echo -e "${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-echo -e "${GREEN}${BOLD}  [OK] Setup complete!${RESET}"
+printf '%b\n' "${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+printf '%b\n' "${GREEN}${BOLD}  [OK] Setup complete!${RESET}"
 echo ""
-echo -e "  Run:  ${BOLD}npm run dev${RESET}"
-echo -e "  Open: ${BOLD}http://localhost:5173${RESET}"
-echo -e "  Auth: Click ${BOLD}DEV LOGIN${RESET} — no Google account needed"
+printf '%b\n' "  Run:  ${BOLD}npm run dev${RESET}"
+printf '%b\n' "  Open: ${BOLD}http://localhost:5173${RESET}"
+printf '%b\n' "  Auth: Click ${BOLD}DEV LOGIN${RESET} — no Google account needed"
 if [ "$USE_LOCAL_SUPABASE" = true ]; then
-  echo -e "  DB:   Local Docker — ${BOLD}fully isolated from production${RESET}"
+  printf '%b\n' "  DB:   Local Docker — ${BOLD}fully isolated from production${RESET}"
 else
-  echo -e "  DB:   Not configured — scan history needs a local or personal Supabase project"
+  printf '%b\n' "  DB:   Not configured — scan history needs a local or personal Supabase project"
   echo ""
-  echo -e "  ${YELLOW}For a fully local DB:${RESET}"
-  echo -e "    brew install supabase/tap/supabase  # install CLI"
-  echo -e "    open Docker Desktop                 # start Docker"
-  echo -e "    sh scripts/dev-setup.sh             # re-run this script"
+  printf '%b\n' "  ${YELLOW}For a fully local DB:${RESET}"
+  printf '%b\n' "    brew install supabase/tap/supabase  # install CLI"
+  printf '%b\n' "    open Docker Desktop                 # start Docker"
+  printf '%b\n' "    sh scripts/dev-setup.sh             # re-run this script"
 fi
-echo -e "${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
+printf '%b\n' "${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
 echo ""
