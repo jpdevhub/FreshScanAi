@@ -45,12 +45,12 @@ fi
 log "Creating Python virtual environment..."
 
 # Detect python command
-if command -v python3 &>/dev/null; then
+if command -v python3 >/dev/null 2>&1; then
   PYTHON=python3
-elif command -v python &>/dev/null; then
+elif command -v python >/dev/null 2>&1; then
   PYTHON=python
 else
-  echo "Python not found. Please install Python 3.10+"
+  echo "Python not found. Please install Python 3.12+"
   exit 1
 fi
 
@@ -62,13 +62,15 @@ else
   ok ".venv already exists"
 fi
 
-# Detect OS-style venv python
-if [ -f "$REPO_ROOT/.venv/Scripts/python.exe" ]; then
+# Detect and verify OS-style venv python
+if [ -x "$REPO_ROOT/.venv/Scripts/python.exe" ]; then
   VENV_PY="$REPO_ROOT/.venv/Scripts/python.exe"
-  VENV_PIP="$REPO_ROOT/.venv/Scripts/pip.exe"
-else
+elif [ -x "$REPO_ROOT/.venv/bin/python" ]; then
   VENV_PY="$REPO_ROOT/.venv/bin/python"
-  VENV_PIP="$REPO_ROOT/.venv/bin/pip"
+else
+  warn "Virtual environment Python not found or not executable in .venv/Scripts/python.exe or .venv/bin/python."
+  warn "Delete .venv and re-run this script."
+  exit 1
 fi
 
 log "Installing Python dependencies..."
@@ -81,11 +83,11 @@ ok "Python packages installed"
 # ── Step 4: Check for Supabase CLI + Docker ────────────────────────────────────
 USE_LOCAL_SUPABASE=false
 
-if ! command -v supabase &>/dev/null; then
+if ! command -v supabase >/dev/null 2>&1; then
   warn "Supabase CLI not found. Skipping local DB setup."
   warn "Install it with: brew install supabase/tap/supabase"
   warn "Then re-run this script to get a fully local database."
-elif ! docker info &>/dev/null 2>&1; then
+elif ! docker info >/dev/null 2>&1; then
   warn "Docker is not running. Skipping local DB setup."
   warn "Start Docker Desktop, then re-run this script."
 else
