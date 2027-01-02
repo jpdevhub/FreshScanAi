@@ -31,6 +31,10 @@ Thank you for your interest in contributing.
 
 SWoC Season 7 contributors should also read [docs/SWOC_CONTRIBUTORS.md](docs/SWOC_CONTRIBUTORS.md).
 
+Maintainers follow the [review guide](docs/MAINTAINER_REVIEW.md). After installing
+the frontend and `backend/requirements-ci.txt` dependencies, run `npm run check`
+for the complete lightweight review baseline.
+
 ---
 
 ## Understanding the Codebase

@@ -5,6 +5,9 @@ on:
     types: [opened, edited, reopened, synchronize, ready_for_review]
 permissions:
   contents: read
+concurrency:
+  group: linked-issue-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   check-issue:
     runs-on: ubuntu-latest

@@ -14,6 +14,12 @@ Dependency upgrades are reviewed and submitted through regular maintainer or con
 
 Run the map monitor locally with `python scripts/check-map-api.py`. Set `FRESHSCAN_API_BASE` to check a non-production instance.
 
+For contribution reviews, install `backend/requirements-ci.txt` and run
+`npm run check`. CI uses the same backend runner. Pull request CI runs supersede
+older runs for that PR; main deployment runs are not cancelled by a new push.
+See the [maintainer review guide](MAINTAINER_REVIEW.md) for the acceptance and
+post-merge checklist.
+
 The monitor validates API contracts and availability. It does not assert a minimum number of OpenStreetMap fish locations: OSM coverage varies by area. The map shows bundled Kolkata locations as **samples** if no vendor database is available. OpenStreetMap locations and samples have no FreshScan trust score.
 
 ## Good next automation tasks for contributors
