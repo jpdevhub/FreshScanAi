@@ -60,6 +60,10 @@ Require an independent approval and successful `Frontend Lint`, `Frontend Build`
 requests have actually been addressed. A Vercel authorization failure needs to be
 distinguished from a compilation failure; record infrastructure limitations clearly.
 
+The linked-issue check verifies that an issue exists in this repository. Template
+comments, fenced examples, checklist lines, and PR numbers do not satisfy it.
+Maintainers still verify that the contribution actually addresses the issue.
+
 Use the exact reviewed head to prevent a new unreviewed commit from being merged:
 
 ```sh

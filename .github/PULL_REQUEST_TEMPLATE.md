@@ -23,4 +23,4 @@
 - [ ] Schema changes include a migration and a verified rollout order
 - [ ] No `.env` files, API keys, secrets, model weights, or `__pycache__` in this diff
 - [ ] Branch is rebased on `main`, not merged
-- [ ] PR description links to a GitHub issue (e.g., `Closes #123`)
+- [ ] PR description links to an existing issue using Closes, Fixes, or Refs
