@@ -132,6 +132,25 @@ def test_edge_score_is_stored_and_read_back_unchanged(db, score, label, freshnes
     assert history[0]["freshness_index"] == freshness
 
 
+def test_edge_payload_reports_biomarkers_as_unavailable(db):
+    saved = _post(_edge("0.9", "Fresh")).json()["scan"]
+    by_id = client.get(f"/api/v1/scans/{saved['scan_id']}").json()["scan"]
+    latest = client.get("/api/v1/scans/latest").json()["scan"]
+    for scan in (saved, by_id, latest):
+        assert "biomarkers" in scan
+        assert scan["biomarkers"] is None
+
+
+def test_server_payload_keeps_biomarkers(db):
+    scan = _post({}).json()["scan"]
+    by_id = client.get(f"/api/v1/scans/{scan['scan_id']}").json()["scan"]
+    assert set(by_id["biomarkers"]) == {
+        "gill_saturation",
+        "corneal_clarity",
+        "epidermal_tension",
+    }
+
+
 @pytest.mark.parametrize(
     "data",
     [

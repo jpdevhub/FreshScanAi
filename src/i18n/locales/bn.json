@@ -138,6 +138,7 @@
     "hoursUnit": "ঘণ্টা",
     "marketLabel": "বাজার",
     "biomarkerAnalysis": "বায়োমার্কার বিশ্লেষণ",
+    "biomarkersUnavailable": "ডিভাইসে পাওয়া ফলাফলের জন্য অঞ্চলভিত্তিক পরিমাপ পাওয়া যায় না।",
     "cautionLabel": "সতর্কতা",
     "storageRecommendations": "সঞ্চয় সুপারিশ",
     "consumeWithin": "মধ্যে খরচ করুন",

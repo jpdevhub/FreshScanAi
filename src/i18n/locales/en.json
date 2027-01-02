@@ -138,6 +138,7 @@
     "hoursUnit": "hrs",
     "marketLabel": "MARKET",
     "biomarkerAnalysis": "BIOMARKER ANALYSIS",
+    "biomarkersUnavailable": "Per-region measurements are not available for on-device results.",
     "cautionLabel": "CAUTION",
     "storageRecommendations": "STORAGE RECOMMENDATIONS",
     "consumeWithin": "CONSUME WITHIN",

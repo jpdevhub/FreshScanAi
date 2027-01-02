@@ -207,54 +207,62 @@ export default function AnalysisDashboard() {
         <div className="mb-8">
           <span className="status-terminal block mb-4">{t('dashboard.biomarkerAnalysis')}</span>
 
-          <div className="space-y-3">
-            {(Object.keys(BIOMARKER_META) as BiomarkerKey[]).map(key => {
-              const meta = BIOMARKER_META[key];
-              const bm = biomarkers[key];
-              const Icon = meta.icon;
-              const isAlert = bm.status === 'CAUTION';
+          {biomarkers ? (
+            <div className="space-y-3">
+              {(Object.keys(BIOMARKER_META) as BiomarkerKey[]).map(key => {
+                const meta = BIOMARKER_META[key];
+                const bm = biomarkers[key];
+                const Icon = meta.icon;
+                const isAlert = bm.status === 'CAUTION';
 
-              return (
-                <GlassCard
-                  key={key}
-                  className={`p-5 ${isAlert ? 'freshness-bar-spoiled' : 'freshness-bar-fresh'}`}
-                  variant="tonal"
-                  hover
-                >
-                  <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 bg-surface-highest flex items-center justify-center shrink-0">
-                      <Icon size={18} className={isAlert ? 'text-error' : 'text-secondary'} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <h4 className="font-[family-name:var(--font-display)] text-sm font-bold">
-                          {t(meta.labelKey)}
-                        </h4>
-                        <div className="flex items-center gap-3">
-                          <span className={`font-[family-name:var(--font-mono)] text-[0.5625rem] tracking-widest ${isAlert ? 'text-error' : 'text-neon-dark'}`}>
-                            {isAlert && <AlertTriangle size={10} className="inline mr-1" />}
-                            {bm.status}
-                          </span>
-                          <span className="font-[family-name:var(--font-display)] text-lg font-bold text-neon">
-                            {bm.score}
-                          </span>
+                return (
+                  <GlassCard
+                    key={key}
+                    className={`p-5 ${isAlert ? 'freshness-bar-spoiled' : 'freshness-bar-fresh'}`}
+                    variant="tonal"
+                    hover
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="w-10 h-10 bg-surface-highest flex items-center justify-center shrink-0">
+                        <Icon size={18} className={isAlert ? 'text-error' : 'text-secondary'} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1">
+                          <h4 className="font-[family-name:var(--font-display)] text-sm font-bold">
+                            {t(meta.labelKey)}
+                          </h4>
+                          <div className="flex items-center gap-3">
+                            <span className={`font-[family-name:var(--font-mono)] text-[0.5625rem] tracking-widest ${isAlert ? 'text-error' : 'text-neon-dark'}`}>
+                              {isAlert && <AlertTriangle size={10} className="inline mr-1" />}
+                              {bm.status}
+                            </span>
+                            <span className="font-[family-name:var(--font-display)] text-lg font-bold text-neon">
+                              {bm.score}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-on-surface-variant text-xs leading-relaxed">
+                          {bm.detail}
+                        </p>
+                        <div className="h-1 bg-surface-highest mt-3">
+                          <div
+                            className={`h-full ${isAlert ? 'bg-error' : 'bg-secondary'}`}
+                            style={{ width: `${bm.score}%` }}
+                          />
                         </div>
                       </div>
-                      <p className="text-on-surface-variant text-xs leading-relaxed">
-                        {bm.detail}
-                      </p>
-                      <div className="h-1 bg-surface-highest mt-3">
-                        <div
-                          className={`h-full ${isAlert ? 'bg-error' : 'bg-secondary'}`}
-                          style={{ width: `${bm.score}%` }}
-                        />
-                      </div>
                     </div>
-                  </div>
-                </GlassCard>
-              );
-            })}
-          </div>
+                  </GlassCard>
+                );
+              })}
+            </div>
+          ) : (
+            <GlassCard className="p-5" variant="tonal">
+              <p className="text-on-surface-variant text-xs leading-relaxed">
+                {t('dashboard.biomarkersUnavailable')}
+              </p>
+            </GlassCard>
+          )}
         </div>
 
         {/* Recommendations */}

@@ -21,11 +21,12 @@ export interface ScanResult {
     weight_estimate_kg: number;
     catch_age_hours: number;
   };
+  /** null when no per-region measurements exist (on-device results) */
   biomarkers: {
     gill_saturation: Biomarker;
     corneal_clarity: Biomarker;
     epidermal_tension: Biomarker;
-  };
+  } | null;
   recommendations: {
     consume_within_hours: number;
     storage_temp: string;

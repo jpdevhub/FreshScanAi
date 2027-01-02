@@ -138,6 +138,7 @@
     "hoursUnit": "घंटे",
     "marketLabel": "बाजार",
     "biomarkerAnalysis": "बायोमार्कर विश्लेषण",
+    "biomarkersUnavailable": "डिवाइस पर निकाले गए परिणामों के लिए क्षेत्र-वार माप उपलब्ध नहीं हैं।",
     "cautionLabel": "सावधानी",
     "storageRecommendations": "भंडारण सिफारिशें",
     "consumeWithin": "के भीतर उपभोग करें",

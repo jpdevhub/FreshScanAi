@@ -263,12 +263,16 @@ def _build_scan_payload(
 def _row_to_payload(row: dict) -> dict:
     freshness = row.get("freshness_index") or 0
     is_fresh = freshness >= 65
+    source = row.get("inference_source") or SERVER_SOURCE
     bm = row.get("biomarker_json") or {}
     alerts = row.get("alert_flags") or []
     photos = row.get("photo_urls") or []
 
-    # Use _build_biomarkers as a fallback when biomarker_json was not stored
-    if not bm:
+    # Edge results have no per-region measurements: report them as unavailable.
+    # Server rows without biomarker_json keep the overall-score fallback.
+    if source == EDGE_SOURCE:
+        bm = None
+    elif not bm:
         bm = _build_biomarkers(freshness, freshness, freshness)
 
     return {
@@ -295,7 +299,7 @@ def _row_to_payload(row: dict) -> dict:
             "alert_flags": alerts,
         },
         "photo_url": photos[0] if photos else None,
-        "source": row.get("inference_source") or SERVER_SOURCE,
+        "source": source,
         "market_name": row.get("market_name"),
         "timestamp": row.get("timestamp"),
     }
