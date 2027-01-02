@@ -4,7 +4,9 @@
 
 | Automation | Trigger | Purpose |
 | --- | --- | --- |
-| CI | Pull requests and pushes to `main` | Frontend lint/build, backend Ruff and smoke tests, including fish-market parsing |
+| CI | Pull requests and pushes to `main` | Frontend lint/build, backend Ruff and every test under `backend/tests/` |
+| Linked issue check | Pull requests to `main`, including edits and updates | Validate the PR body with a read-only token and no checkout; fork runs may need maintainer approval |
+| Greetings | New issues and same-repository pull requests | Welcome contributors where the event token can write comments; fork PR greetings are skipped |
 | Backend deployment | Backend changes merged into `main` | Push the backend subtree to Hugging Face Spaces after backend CI passes |
 | Map data monitor | Daily at 03:17 UTC and manually | Check deployed health and market response contracts; fail visibly if unverified locations receive a trust score |
 

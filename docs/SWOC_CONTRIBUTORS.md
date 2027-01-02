@@ -30,7 +30,7 @@ These are repository triage labels; the official SWoC programme determines point
 npm run lint
 npm run build
 cd backend
-python -m pytest tests/test_ci.py -v
+python -m pytest tests -v
 ```
 
 Run relevant backend tests for changed behavior. The frontend does not yet have a test runner, so include a manual verification path for UI changes. A local Supabase instance or your own project is needed to test persistence; a fresh checkout has no shared database credentials.

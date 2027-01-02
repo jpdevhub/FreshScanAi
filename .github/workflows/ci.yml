@@ -66,7 +66,7 @@ jobs:
         run: ruff check . --config ruff.toml
 
       - name: Run tests
-        run: python -m pytest tests/test_ci.py tests/test_markets.py -v
+        run: python -m pytest tests -v
         env:
           DEV_BYPASS_AUTH: "false"
           DEV_BYPASS_TOKEN: ci-test-token
